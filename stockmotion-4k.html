@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StockMotion Generator 4K</title>
+<meta name="claude:search" content="Aplikasi web untuk membuat stock motion graphic dari kode JavaScript canvas lalu merekamnya menjadi video. Pilih preset animasi, edit kodenya, atur durasi dan FPS, lalu simpan video resolusi 4K, 1440p atau 1080p. Mirip editor motion graphic berbasis kode.">
+<style>
+:root{--bg:#0e1117;--card:#171c26;--tx:#e8ecf3;--mu:#8b95a7;--ac:#00e0c6;--bd:#2a3242;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f3f5f9;--card:#fff;--tx:#141a26;--mu:#5b6578;--ac:#00917f;--bd:#d6dbe6}}
+:root[data-theme="dark"]{--bg:#0e1117;--card:#171c26;--tx:#e8ecf3;--mu:#8b95a7;--ac:#00e0c6;--bd:#2a3242}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:12px}
+h1{font-size:1.15rem;margin:0 0 10px}
+.wrap{max-width:1100px;margin:auto;display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}
+.stage{background:#000;border-radius:10px;overflow:hidden;aspect-ratio:16/9;width:100%}
+canvas{width:100%;height:100%;display:block}
+label{display:block;font-size:.78rem;color:var(--mu);margin:8px 0 3px}
+select,input,textarea,button{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:9px;font:inherit}
+textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.78rem;min-height:230px;resize:vertical;white-space:pre;overflow:auto}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+button{cursor:pointer;font-weight:600}
+button.p{background:var(--ac);color:#04120f;border-color:var(--ac)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.bar{height:8px;background:var(--bd);border-radius:6px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:var(--ac)}
+#st{font-size:.82rem;color:var(--mu);margin-top:6px;min-height:1.2em}
+#err{color:#ff6b6b;font-size:.8rem;margin-top:4px}
+.out video{width:100%;border-radius:8px;margin-top:8px}
+.out a{display:block;text-align:center;text-decoration:none;margin-top:8px;padding:10px;border-radius:8px;background:var(--ac);color:#04120f;font-weight:700}
+@media(min-width:860px){.wrap{grid-template-columns:1.3fr 1fr}.full{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="full">StockMotion Generator: kode ke video 4K</h1>
+
+  <div class="card">
+    <div class="stage"><canvas id="cv" width="3840" height="2160"></canvas></div>
+    <div class="bar"><i id="pg"></i></div>
+    <div id="st">Siap.</div>
+    <div class="row" style="margin-top:8px">
+      <button id="bPlay">Pause</button>
+      <button id="bRec" class="p">Rekam dan Simpan Video</button>
+    </div>
+    <div class="out" id="out"></div>
+  </div>
+
+  <div class="card">
+    <label>Preset animasi</label>
+    <select id="preset"></select>
+    <div class="row">
+      <div><label>Resolusi</label>
+        <select id="res">
+          <option value="3840x2160" selected>4K (3840x2160)</option>
+          <option value="2560x1440">1440p</option>
+          <option value="1920x1080">1080p</option>
+        </select></div>
+      <div><label>FPS</label>
+        <select id="fps"><option>24</option><option selected>30</option><option>60</option></select></div>
+      <div><label>Durasi (detik)</label><input id="dur" type="number" min="2" max="120" value="10"></div>
+      <div><label>Bitrate (Mbps)</label><input id="br" type="number" min="5" max="100" value="40"></div>
+    </div>
+    <label>Kode animasi: function draw(ctx, t, w, h) dengan t = detik</label>
+    <textarea id="code" spellcheck="false"></textarea>
+    <button id="bApply" style="margin-top:8px">Terapkan kode</button>
+    <div id="err"></div>
+  </div>
+</div>
+
+<script>
+const P = {
+"Neon Gelombang": `function draw(ctx,t,w,h){
+  ctx.fillStyle='#050816';ctx.fillRect(0,0,w,h);
+  for(let k=0;k<14;k++){
+    ctx.beginPath();
+    for(let x=0;x<=w;x+=w/200){
+      const y=h/2+Math.sin(x/w*8+t*1.2+k*0.5)*h*0.12*Math.sin(t*0.5+k)+(k-7)*h*0.035;
+      x?ctx.lineTo(x,y):ctx.moveTo(x,y);
+    }
+    ctx.strokeStyle='hsl('+(180+k*12+t*20)+',100%,60%)';
+    ctx.lineWidth=h*0.004;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=h*0.02;ctx.stroke();
+  }
+  ctx.shadowBlur=0;
+}`,
+"Partikel Galaksi": `function draw(ctx,t,w,h){
+  ctx.fillStyle='#02030a';ctx.fillRect(0,0,w,h);
+  const cx=w/2,cy=h/2;
+  for(let i=0;i<900;i++){
+    const a=i*0.137+t*0.15*(1+i%5*0.1);
+    const r=(i/900)*h*0.48*(0.7+0.3*Math.sin(t+i));
+    const x=cx+Math.cos(a*2+r*0.004)*r*1.4, y=cy+Math.sin(a*2+r*0.004)*r*0.8;
+    ctx.fillStyle='hsla('+(220+i%140)+',90%,'+(55+i%30)+'%,'+(0.4+0.6*Math.abs(Math.sin(t+i)))+')';
+    ctx.beginPath();ctx.arc(x,y,h*0.002+(i%4)*h*0.0007,0,7);ctx.fill();
+  }
+}`,
+"Gradien Mengalir": `function draw(ctx,t,w,h){
+  const g=ctx.createLinearGradient(0,0,w,h);
+  g.addColorStop(0,'hsl('+(t*30%360)+',80%,50%)');
+  g.addColorStop(1,'hsl('+((t*30+120)%360)+',80%,45%)');
+  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  for(let i=0;i<6;i++){
+    const x=w*(0.5+0.4*Math.sin(t*0.4+i*1.7)),y=h*(0.5+0.4*Math.cos(t*0.35+i*2.1));
+    const r=h*(0.3+0.1*Math.sin(t+i));
+    const rg=ctx.createRadialGradient(x,y,0,x,y,r);
+    rg.addColorStop(0,'hsla('+((t*30+i*60)%360)+',90%,70%,0.55)');rg.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=rg;ctx.fillRect(0,0,w,h);
+  }
+}`,
+"Grid Geometri": `function draw(ctx,t,w,h){
+  ctx.fillStyle='#0b0f1a';ctx.fillRect(0,0,w,h);
+  const n=16,s=w/n;
+  for(let i=0;i<n;i++)for(let j=0;j<Math.ceil(h/s);j++){
+    const cx=i*s+s/2,cy=j*s+s/2;
+    const d=Math.hypot(i-n/2,j-4.5);
+    const a=t*1.2-d*0.35;
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(a);
+    const sz=s*0.35*(0.6+0.4*Math.sin(a*2));
+    ctx.strokeStyle='hsl('+(170+d*14+t*15)+',90%,62%)';ctx.lineWidth=s*0.03;
+    ctx.strokeRect(-sz,-sz,sz*2,sz*2);ctx.restore();
+  }
+}`,
+"Lingkaran Pulsa": `function draw(ctx,t,w,h){
+  ctx.fillStyle='#10061f';ctx.fillRect(0,0,w,h);
+  for(let i=0;i<40;i++){
+    const p=((t*0.25+i/40)%1);
+    ctx.beginPath();ctx.arc(w/2,h/2,p*h*0.75,0,7);
+    ctx.strokeStyle='hsla('+(280+i*4)+',100%,65%,'+(1-p)+')';
+    ctx.lineWidth=h*0.006*(1-p)+1;ctx.stroke();
+  }
+}`,
+"Teks Judul Animasi": `function draw(ctx,t,w,h){
+  const g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,'#0d1b2a');g.addColorStop(1,'#1b263b');
+  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  const txt='STOCK MOTION';
+  ctx.font='800 '+(h*0.16)+'px system-ui,sans-serif';
+  for(let i=0;i<txt.length;i++){
+    const o=Math.sin(t*2+i*0.5)*h*0.03;
+    ctx.fillStyle='hsl('+(170+i*10+t*30)+',90%,65%)';
+    const x=w/2+(i-(txt.length-1)/2)*h*0.105;
+    ctx.fillText(txt[i],x,h/2+o);
+  }
+}`
+};
+
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+let drawFn=null, playing=true, tPlay=0, last=performance.now(), recording=false;
+
+Object.keys(P).forEach(k=>{const o=document.createElement('option');o.textContent=k;$('preset').appendChild(o)});
+
+function setRes(){
+  const [w,h]=$('res').value.split('x').map(Number);
+  cv.width=w;cv.height=h;
+}
+function apply(){
+  $('err').textContent='';
+  try{
+    drawFn=new Function(`${$('code').value}\nreturn draw;`)();
+    if(typeof drawFn!=='function') throw new Error('Fungsi draw tidak ditemukan');
+    drawFn(ctx,0,cv.width,cv.height);
+  }catch(e){$('err').textContent='Error kode: '+e.message}
+}
+function loadPreset(){ $('code').value=P[$('preset').value]; apply(); }
+
+$('preset').onchange=loadPreset;
+$('res').onchange=()=>{setRes();apply()};
+$('bApply').onclick=apply;
+$('bPlay').onclick=()=>{playing=!playing;$('bPlay').textContent=playing?'Pause':'Putar'};
+
+function frame(now){
+  const dt=(now-last)/1000;last=now;
+  if(playing&&!recording) tPlay+=dt;
+  if(!recording&&drawFn){
+    try{drawFn(ctx,tPlay,cv.width,cv.height)}catch(e){$('err').textContent='Error: '+e.message;drawFn=null}
+  }
+  requestAnimationFrame(frame);
+}
+
+function pickMime(){
+  const c=['video/mp4;codecs=avc1','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+  return c.find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
+}
+
+$('bRec').onclick=()=>{
+  if(recording||!drawFn) return;
+  if(!window.MediaRecorder){$('st').textContent='Browser tidak mendukung MediaRecorder. Gunakan Chrome atau Edge.';return}
+  const fps=+$('fps').value, dur=Math.max(2,+$('dur').value||10), mime=pickMime();
+  const stream=cv.captureStream(fps);
+  let rec;
+  try{rec=new MediaRecorder(stream,{mimeType:mime||undefined,videoBitsPerSecond:(+$('br').value||40)*1e6})}
+  catch(e){$('st').textContent='Gagal memulai rekaman: '+e.message;return}
+  const chunks=[];
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  rec.onstop=()=>{
+    recording=false;$('bRec').disabled=false;$('bPlay').disabled=false;
+    const type=rec.mimeType||'video/webm';
+    const ext=type.includes('mp4')?'mp4':'webm';
+    const blob=new Blob(chunks,{type});
+    const url=URL.createObjectURL(blob);
+    const name='stockmotion-'+cv.width+'x'+cv.height+'-'+Date.now()+'.'+ext;
+    $('out').innerHTML='<video controls playsinline src="'+url+'"></video><a href="'+url+'" download="'+name+'">Simpan video ('+ext.toUpperCase()+', '+(blob.size/1048576).toFixed(1)+' MB)</a>';
+    $('st').textContent='Selesai. Tekan tombol simpan di bawah video.';$('pg').style.width='100%';
+    const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  };
+  recording=true;$('bRec').disabled=true;$('bPlay').disabled=true;$('out').innerHTML='';
+  const start=performance.now();
+  rec.start(1000);
+  function loop(now){
+    const t=(now-start)/1000;
+    if(t>=dur){rec.stop();stream.getTracks().forEach(x=>x.stop());return}
+    try{drawFn(ctx,t,cv.width,cv.height)}catch(e){$('err').textContent='Error: '+e.message}
+    $('pg').style.width=(t/dur*100)+'%';
+    $('st').textContent='Merekam '+cv.width+'x'+cv.height+' @'+fps+'fps: '+t.toFixed(1)+' / '+dur+' dtk';
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+};
+
+setRes();loadPreset();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
